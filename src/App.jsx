@@ -1,232 +1,175 @@
-import { useEffect, useState } from "react";
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  onSnapshot,
-  updateDoc,
-} from "firebase/firestore";
+import { useState, useEffect } from "react";
 import { db } from "./firebaseconect";
+import { doc, setDoc, collection, addDoc, getDoc, getDocs, updateDoc, deleteDoc, onSnapshot } from "firebase/firestore";
 import "./app.css";
 
+
+
 function App() {
-  const [titulo, setTitulo] = useState("");
-  const [autor, setAutor] = useState("");
-  const [postId, setPostId] = useState("");
-  const [posts, setPosts] = useState([]);
-  const [salvando, setSalvando] = useState(false);
-  const [feedback, setFeedback] = useState({ tipo: "", texto: "" });
 
-  useEffect(() => {
-    const postsRef = collection(db, "posts");
+  const[titulo, setTitulo] = useState("");
+  const[autor, setAutor] = useState("");
 
-    const unsubscribe = onSnapshot(
-      postsRef,
-      (snapshot) => {
-        const lista = snapshot.docs.map((postDoc) => ({
-          id: postDoc.id,
-          titulo: postDoc.data().titulo,
-          autor: postDoc.data().autor,
-        }));
+  const[postId, setPostId] = useState("");
+
+  const[posts, setPosts] = useState([]);
+
+  useEffect(()=>{
+    async function loadPosts() {
+      const unsub = onSnapshot(collection(db, "posts"), (snapshot)=>{
+        let listapost = [];
+
+        snapshot.forEach((doc)=>{
+          listapost.push({
+            id: doc.id,
+            titulo: doc.data().titulo,
+            autor: doc.data().autor,
+          })
+        })
+
+        setPosts(listapost);
+      })
+    }
+    loadPosts();
+  }, [])
+
+  async function handleAdd() {
+    // await setDoc(doc(db, "posts", "12345"), {titulo: titulo, autor:autor,})
+    // .then(()=>{
+    //   console.log("Dados Registrados")
+    // })
+    // .catch((error)=>{
+    //   console.log("Gerou Erro"+ error)
+    // })
+    await addDoc(collection(db, "posts"), {
+      titulo: titulo, 
+      autor:autor,})
+    .then(()=>{
+      alert("Dados Registrados");
+      setAutor("");
+      setTitulo("");
+    })
+    .catch((error)=>{
+      alert("Gerou Erro"+ error);
+    })
+  }
+
+  async function buscar() {
+    // const postRef = doc(db, "posts", "nt9WHQv2qGi8Uc6EFX6d")
+
+    // await getDoc(postRef)
+    // .then((snapshot)=>{
+    //   setAutor(snapshot.data().autor)
+    //   setTitulo(snapshot.data().titulo)
+    // })
+
+    // .catch((error)=>{
+    //   alert("Gerou Erro"+ error);
+    // })
+
+    const postsRef = collection(db, "posts")
+    await getDocs(postsRef)
+    .then((snapshot)=>{
+      let lista = [];
+
+      snapshot.forEach((doc) => {
+        lista.push({
+          id: doc.id,
+          titulo: doc.data().titulo,
+          autor: doc.data().autor,
+        })
 
         setPosts(lista);
-      },
-      (error) => {
-        console.error("Erro ao carregar posts:", error);
-        setFeedback({
-          tipo: "erro",
-          texto: "Não foi possível carregar os posts. Verifique as regras do Firestore.",
-        });
-      },
-    );
+        
+      })
+    })
 
-    return unsubscribe;
-  }, []);
+    .catch((error)=>{
+      alert("Gerou Erro"+ error);
+    })
 
-  function limparFormulario() {
-    setTitulo("");
-    setAutor("");
-    setPostId("");
   }
 
-  async function salvarPost(event) {
-    event.preventDefault();
-
-    const tituloLimpo = titulo.trim();
-    const autorLimpo = autor.trim();
-
-    if (!tituloLimpo || !autorLimpo) {
-      setFeedback({
-        tipo: "erro",
-        texto: "Preencha o título e o autor antes de salvar.",
-      });
-      return;
+  async function editarPost() {
+      const docRef = doc(db, "posts", postId);
+      await updateDoc(docRef, {
+        titulo: titulo,
+        autor: autor,
+      })
+      .then(()=>{
+        alert("Post Atualizado com Sucesso");
+        setAutor("");
+        setTitulo("");
+        setPostId("");
+      })
+      .catch((error)=>{
+        alert("Gerou Erro"+ error);
+      })
     }
 
-    setSalvando(true);
-    setFeedback({ tipo: "", texto: "" });
-
-    try {
-      if (postId) {
-        await updateDoc(doc(db, "posts", postId), {
-          titulo: tituloLimpo,
-          autor: autorLimpo,
-        });
-        setFeedback({ tipo: "sucesso", texto: "Post atualizado com sucesso." });
-      } else {
-        await addDoc(collection(db, "posts"), {
-          titulo: tituloLimpo,
-          autor: autorLimpo,
-        });
-        setFeedback({ tipo: "sucesso", texto: "Post cadastrado com sucesso." });
-      }
-
-      limparFormulario();
-    } catch (error) {
-      console.error("Erro ao salvar post:", error);
-      setFeedback({
-        tipo: "erro",
-        texto: "Não foi possível salvar. Verifique a conexão e as regras do Firestore.",
-      });
-    } finally {
-      setSalvando(false);
-    }
+  async function excluirPost(id) {
+    const docRef = doc(db, "posts", id);
+    await deleteDoc(docRef)
+    .then(()=>{
+      alert("Post Excluido com Sucesso");
+      
+    })
+    .catch((error)=>{
+      alert("Gerou Erro"+ error);
+    })
   }
+  
+  
+    return (
+    <div>
+      <h1>React + Firebase</h1>
+    <div className = "container">
 
-  function prepararEdicao(post) {
-    setPostId(post.id);
-    setTitulo(post.titulo ?? "");
-    setAutor(post.autor ?? "");
-    setFeedback({ tipo: "", texto: "" });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
+      <label>ID do Post: </label>
+      <input
+        type = "text"
+        placeholder = "ID do post"
+        value={postId}
+        onChange={(e)=> setPostId(e.target.value)}
+      /><br/>
 
-  async function excluirPost(post) {
-    const confirmou = window.confirm(
-      `Deseja realmente excluir o post “${post.titulo}”?`,
-    );
+      <label>Titulo: </label>
+      <textarea
+        type = "text"
+        placeholder = "Digite o titulo"
+        value={titulo}
+        onChange={(e)=> setTitulo(e.target.value)}
+      /><br/>
 
-    if (!confirmou) return;
+      <label>Autor: </label>
+      <input
+        type = "text"
+        placeholder = "Autor do post"
+        value={autor}
+        onChange={(e)=> setAutor(e.target.value)}
+      /><br/>
 
-    try {
-      await deleteDoc(doc(db, "posts", post.id));
+      <button onClick = {handleAdd}>Cadastrar</button><br/>
+      <button onClick = {buscar}>Buscar</button><br/>
+      <button onClick = {editarPost}>Atualizar Post</button><br/>
 
-      if (postId === post.id) limparFormulario();
+      <ul>
+        {posts.map( (post)=>{
+          return(
+            <li key={post.id}>
+              <strong>ID: {post.id}</strong><br/>
+              <span>Titulo: {post.titulo}</span><br/>
+              <span>Autor: {post.autor}</span><br/>
+              <button onClick = {()=> excluirPost(post.id)}>Excluir</button><br/><br/>
+            </li>
+          )
+        })}
+      </ul>
 
-      setFeedback({ tipo: "sucesso", texto: "Post excluído com sucesso." });
-    } catch (error) {
-      console.error("Erro ao excluir post:", error);
-      setFeedback({
-        tipo: "erro",
-        texto: "Não foi possível excluir o post.",
-      });
-    }
-  }
 
-  return (
-    <main className="pagina">
-      <section className="painel" aria-labelledby="titulo-pagina">
-        <header className="cabecalho">
-          <span className="etiqueta">React + Firebase</span>
-          <h1 id="titulo-pagina">Gerenciador de posts</h1>
-          <p>Cadastre, edite e exclua posts armazenados no Firestore.</p>
-        </header>
-
-        <form className="formulario" onSubmit={salvarPost}>
-          {postId && (
-            <div className="modo-edicao">
-              Editando o post <code>{postId}</code>
-            </div>
-          )}
-
-          <label htmlFor="titulo">Título</label>
-          <textarea
-            id="titulo"
-            placeholder="Digite o título do post"
-            value={titulo}
-            onChange={(event) => setTitulo(event.target.value)}
-            rows="3"
-          />
-
-          <label htmlFor="autor">Autor</label>
-          <input
-            id="autor"
-            type="text"
-            placeholder="Nome do autor"
-            value={autor}
-            onChange={(event) => setAutor(event.target.value)}
-          />
-
-          <div className="acoes-formulario">
-            <button className="botao primario" type="submit" disabled={salvando}>
-              {salvando
-                ? "Salvando..."
-                : postId
-                  ? "Salvar alterações"
-                  : "Cadastrar post"}
-            </button>
-
-            {postId && (
-              <button
-                className="botao secundario"
-                type="button"
-                onClick={limparFormulario}
-              >
-                Cancelar edição
-              </button>
-            )}
-          </div>
-        </form>
-
-        {feedback.texto && (
-          <p className={`feedback ${feedback.tipo}`} role="status" aria-live="polite">
-            {feedback.texto}
-          </p>
-        )}
-      </section>
-
-      <section className="lista" aria-labelledby="titulo-lista">
-        <div className="lista-cabecalho">
-          <h2 id="titulo-lista">Posts cadastrados</h2>
-          <span>{posts.length}</span>
-        </div>
-
-        {posts.length === 0 ? (
-          <p className="estado-vazio">Nenhum post cadastrado por enquanto.</p>
-        ) : (
-          <ul>
-            {posts.map((post) => (
-              <li key={post.id}>
-                <div className="conteudo-post">
-                  <h3>{post.titulo || "Sem título"}</h3>
-                  <p>Por {post.autor || "Autor desconhecido"}</p>
-                  <small>ID: {post.id}</small>
-                </div>
-
-                <div className="acoes-post">
-                  <button
-                    className="botao secundario"
-                    type="button"
-                    onClick={() => prepararEdicao(post)}
-                  >
-                    Editar
-                  </button>
-                  <button
-                    className="botao perigo"
-                    type="button"
-                    onClick={() => excluirPost(post)}
-                  >
-                    Excluir
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </main>
+    </div>  
+    </div>
   );
 }
 
-export default App;
+export default App
